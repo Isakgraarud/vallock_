@@ -1,6 +1,24 @@
 [package]
-name = "vallock_"
+name = "vallock"
 version = "0.1.0"
 edition = "2024"
 
 [dependencies]
+aead-stream = { version = "0.6.0", features = ["alloc"] }
+aes-gcm = "0.11.1"
+chacha20poly1305 = "0.11.0"
+clap = { version = "4.6.10", features = ["derive"] }
+flate2 = "1.1.11"
+hkdf = "0.13.0"
+hmac = "0.13.0"
+rand = "0.10.5"
+rayon = "1.12.0"
+rpassword = "7.5.5"
+scrypt = "0.12.0"
+sha2 = "0.11.3"
+thiserror = "2.0.21"
+zeroize = "1.9.2"
+
+[dev-dependencies]
+criterion = "0.8.2"
+proptest = "1.12.0"
