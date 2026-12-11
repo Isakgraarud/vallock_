@@ -1,0 +1,22 @@
+name: CI
+
+on: push # On every push
+
+jobs:
+    check:
+      runs-on: ubuntu-latest # Has Rust installed
+      steps:
+        # downloads the code to the Ubuntu machine
+        - uses: actions/checkout@v7
+
+      # checks whether Rust code adheres to standard formatting.
+        - name: Format
+          run: cargo fmt --check
+
+      # runs Rust's linter across every part of project
+        - name: Clippy
+          run: cargo clippy --all-targets -- -D warnings
+
+      # compiles your Rust project in test mode and executes all tests
+        - name: Test
+          run: cargo test
