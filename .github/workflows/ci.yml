@@ -1,0 +1,14 @@
+name: CI
+
+on: push # On every push
+
+jobs:
+    check:
+      runs-on: ubuntu-latest # Has Rust installed
+      steps:
+        - uses: actions/checkout@v7 # downloads the code to the ubuntu machine
+        - name: Format
+          run: cargo fmt --check
+
+          # TODO: add a Clippy step
+          # TODO: add a Test step
