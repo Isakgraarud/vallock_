@@ -6,9 +6,17 @@ jobs:
     check:
       runs-on: ubuntu-latest # Has Rust installed
       steps:
-        - uses: actions/checkout@v7 # downloads the code to the ubuntu machine
+        # downloads the code to the Ubuntu machine
+        - uses: actions/checkout@v7
+
+      # checks whether Rust code adheres to standard formatting.
         - name: Format
           run: cargo fmt --check
 
-          # TODO: add a Clippy step
-          # TODO: add a Test step
+      # runs Rust's linter across every part of project
+        - name: Clippy
+          run: cargo clippy --all-targets -- -D warnings
+
+      # compiles your Rust project in test mode and executes all tests
+        - name: Test
+          run: cargo test
