@@ -1,5 +1,5 @@
+use crate::Result;
 use std::fmt;
-
 #[derive(Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct ObjectId([u8; 32]);
 
@@ -25,10 +25,10 @@ impl ObjectId {
         self.to_string()
     }
 
-    pub fn from_hex(s: &str) -> Result<ObjectId, ObjectIdError> {
+    pub fn from_hex(s: &str) -> Result<ObjectId> {
         let bytes = s.as_bytes();
         if bytes.len() != Self::HEX_LENGTH {
-            return Err(ObjectIdError::InvalidLength(bytes.len()));
+            return Err(ObjectIdError::InvalidLength(bytes.len()).into());
         }
         let mut out = [0u8; 32];
         let (pairs, _) = bytes.as_chunks::<2>();
@@ -67,6 +67,7 @@ impl fmt::Debug for ObjectId {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::Error;
     use sha2::{Digest, Sha256};
 
     const EMPTY_SHA256: &str = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855";
@@ -103,21 +104,29 @@ mod tests {
 
     #[test]
     fn rejects_wrong_length() {
-        assert_eq!(ObjectId::from_hex(""), Err(ObjectIdError::InvalidLength(0)));
-        assert_eq!(
+        assert!(matches!(
+            ObjectId::from_hex(""),
+            Err(Error::InvalidObjectId(ObjectIdError::InvalidLength(0)))
+        ));
+        assert!(matches!(
             ObjectId::from_hex(&TESTID_SHA256[..63]),
-            Err(ObjectIdError::InvalidLength(63))
-        );
+            Err(Error::InvalidObjectId(ObjectIdError::InvalidLength(63)))
+        ));
         let long = format!("{TESTID_SHA256}0");
-        assert_eq!(
+        assert!(matches!(
             ObjectId::from_hex(&long),
-            Err(ObjectIdError::InvalidLength(65))
-        );
+            Err(Error::InvalidObjectId(ObjectIdError::InvalidLength(65)))
+        ));
     }
+
     #[test]
     fn rejects_non_hex() {
         let bad = format!("g{}", &TESTID_SHA256[1..]);
-        assert_eq!(ObjectId::from_hex(&bad), Err(ObjectIdError::InvalidHex(0)));
+        assert!(matches!(
+            ObjectId::from_hex(&bad),
+            Err(Error::InvalidObjectId(ObjectIdError::InvalidHex(0)))
+        ));
+
         assert!(ObjectId::from_hex(&TESTID_SHA256.to_uppercase()).is_err());
         // 64 bytes but not hex: must return an error, not panic
         assert!(ObjectId::from_hex(&"é".repeat(32)).is_err());
