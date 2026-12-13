@@ -92,7 +92,6 @@ mod tests {
     // ---- InvalidObjectId ----
 
     #[test]
-    #[test]
     fn object_id_error_converts_with_question_mark() {
         // from_hex hits `?` on an ObjectIdError; it must come out as our Error
         let err = ObjectId::from_hex(&"g".repeat(64)).unwrap_err();
