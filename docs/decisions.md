@@ -7,3 +7,6 @@ M1
   - id is the sha256 hash of the data. sha256 is choosen because sha1 first-collision-res is broken. (should the option for using different hashing algoritms be added?) 
   - added action do the io error for crearer error messages.
 
+  - Because memory usage is parrallell with file size. need to hold both file + compressed file in mem at ones i will use streams. 
+    - streams works torugh a file at a given size and reuse the buffer. 
+

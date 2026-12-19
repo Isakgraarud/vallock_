@@ -1256,6 +1256,7 @@ dependencies = [
  "rpassword",
  "scrypt",
  "sha2",
+ "tempfile",
  "thiserror",
  "zeroize",
 ]
