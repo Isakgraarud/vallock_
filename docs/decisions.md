@@ -9,4 +9,6 @@ M1
 
   - Because memory usage is parrallell with file size. need to hold both file + compressed file in mem at ones i will use streams. 
     - streams works torugh a file at a given size and reuse the buffer. 
-
+    
+- Blob IDs use Git's SHA-256 object format.
+   - Hashing streams the file in 64 KiB chunks.

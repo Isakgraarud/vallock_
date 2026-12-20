@@ -80,6 +80,16 @@ impl Storage for DiskStorage {
         let full = self.full_path(path)?;
         fs::create_dir_all(&full).map_err(|e| Error::io("create", &full, e))
     }
+
+    fn size_of(&self, path: &Path) -> Result<u64> {
+        let full = self.full_path(path)?;
+        let meta = fs::metadata(&full).map_err(|e| Error::io("stat", &full, e))?;
+        if !meta.is_file() {
+            let reason = io::Error::new(io::ErrorKind::InvalidInput, "not a file");
+            return Err(Error::io("stat", &full, reason));
+        }
+        Ok(meta.len())
+    }
 }
 
 #[cfg(test)]
@@ -188,6 +198,7 @@ mod tests {
         let bad = p("../outside");
 
         let errors = [
+            expect_err(s.size_of(bad)),
             expect_err(s.open(bad)),
             expect_err(s.create(bad)),
             expect_err(s.rename(bad, p("ok"))),
@@ -482,6 +493,39 @@ mod tests {
         s.write(p("HEAD"), b"x").unwrap();
         assert!(s.create_directory(p("HEAD")).is_err());
         assert_eq!(s.read(p("HEAD")).unwrap(), b"x");
+    }
+
+    // ---- size_of ----
+
+    #[test]
+    fn size_of_gives_the_number_of_bytes() {
+        let (_dir, s) = temp_storage();
+        s.write(p("f"), &[0u8; 1234]).unwrap();
+        assert_eq!(s.size_of(p("f")).unwrap(), 1234);
+    }
+
+    #[test]
+    fn size_of_an_empty_file_is_zero() {
+        let (_dir, s) = temp_storage();
+        s.write(p("empty"), b"").unwrap();
+        assert_eq!(s.size_of(p("empty")).unwrap(), 0);
+    }
+
+    #[test]
+    fn size_of_a_missing_file_is_not_found() {
+        let (dir, s) = temp_storage();
+        let (action, path, kind) = io_parts(s.size_of(p("missing")).unwrap_err());
+        assert_eq!(action, "stat");
+        assert_eq!(path, dir.path().join("missing"));
+        assert_eq!(kind, ErrorKind::NotFound);
+    }
+
+    #[test]
+    fn size_of_a_folder_is_an_error() {
+        let (_dir, s) = temp_storage();
+        s.create_directory(p("objects")).unwrap();
+        let (action, _, kind) = io_parts(s.size_of(p("objects")).unwrap_err());
+        assert_eq!((action, kind), ("stat", ErrorKind::InvalidInput));
     }
 
     // ---- Using it through the trait ----

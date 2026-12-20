@@ -41,4 +41,7 @@ pub trait Storage {
             .write_all(data)
             .map_err(|e| Error::io("write", path, e))
     }
+
+    ///size of file in bytes
+    fn size_of(&self, path: &Path) -> Result<u64>;
 }

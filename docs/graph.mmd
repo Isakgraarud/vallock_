@@ -1,0 +1,140 @@
+%% =====================================================================
+%% vallock: map of the code so far (2026-12-19)
+%% How to read it:
+%%   box title     = what that part does, in plain words
+%%   "code:" line  = where to find it in the source
+%%   solid arrow   = "uses" or "talks to"
+%%   dashed arrow  = planned, not written yet
+%%   green  = done and tested
+%%   yellow = started
+%%   grey   = empty or a placeholder, waiting for a later task
+%%   blue   = borrowed code from other crates
+%% =====================================================================
+
+flowchart TB
+
+  %% -------------------------------------------------------------------
+  %% 1. THE PROGRAM YOU RUN (src/main.rs)
+  %% It starts, hands the work to the command handler, and turns the
+  %% answer into an exit code. It uses the engine like any outside user.
+  %% -------------------------------------------------------------------
+  subgraph APP["The val program you run"]
+    Start["Program start<br/>runs the command, then exits:<br/>0 = it worked, 1 = prints what went wrong<br/>code: main() in main.rs"]
+    Commands["Command handler<br/>empty for now: commands arrive in task 13<br/>code: run() in main.rs"]
+  end
+
+  %% -------------------------------------------------------------------
+  %% THE ENGINE (src/lib.rs)
+  %% Everything vallock can do lives here, so the program and the tests
+  %% share it. lib.rs itself is only the list of parts below.
+  %% -------------------------------------------------------------------
+  subgraph ENGINE["The engine: everything vallock can do (lib.rs)"]
+
+    %% -----------------------------------------------------------------
+    %% 2. ERRORS (src/error.rs, task 7, done)
+    %% One shared list of everything that can go wrong.
+    %% -----------------------------------------------------------------
+    subgraph ERRORS["What can go wrong"]
+      Answer["Success-or-error answer<br/>every function returns either its result<br/>or one error from the list<br/>code: Result in error.rs"]
+      ErrorList["Error list<br/>• a file could not be read or written, and which one<br/>• an object name is malformed<br/>• a stored object is damaged<br/>• there is no .vallock folder here<br/>checked by 7 tests<br/>code: enum Error in error.rs"]
+    end
+
+    %% -----------------------------------------------------------------
+    %% 3. OBJECT NAMES (src/object.rs + src/object/id.rs, task 6, done)
+    %% Every stored file gets a name made from its contents, like Git.
+    %% -----------------------------------------------------------------
+    subgraph NAMES["Naming stored files"]
+      Name["Object name<br/>a fingerprint of a file's contents (SHA-256):<br/>same contents always give the same name<br/>written as 64 hex characters<br/>checked by 7 tests<br/>code: ObjectId in object/id.rs"]
+      BadName["Bad-name errors<br/>wrong length, or a character outside 0–9 and a–f<br/>code: ObjectIdError in object/id.rs"]
+    end
+
+    %% -----------------------------------------------------------------
+    %% 4. DISK ACCESS (src/storage.rs + src/storage/, task 8, done)
+    %% Every disk action goes through one rulebook, so the real disk can
+    %% be swapped for a fake one that pretends to lose power.
+    %%  - The rulebook lists 7 actions each disk must provide itself,
+    %%    plus 2 shortcuts (read, write) written once, on top of open
+    %%    and create, so every disk gets them for free.
+    %%  - Files are read and written as streams, a piece at a time,
+    %%    so big files never have to fit in memory.
+    %%  - Nothing is safe on the drive until it is synced.
+    %% -----------------------------------------------------------------
+    subgraph DISK["Disk access: every read and write goes through here"]
+      Rulebook["Disk rulebook<br/>7 actions every disk must provide:<br/>open, create, rename, list, sync, remove, create folder<br/>+ 2 shortcuts written once for all disks:<br/>read a whole file, write a whole file<br/>code: trait Storage in storage.rs"]
+      RealDisk["Real disk<br/>follows the rulebook on the actual drive<br/>works inside one root folder and refuses<br/>paths that leave it, like /etc or ../x<br/>checked by 34 tests<br/>code: DiskStorage in storage/disk.rs"]
+      FakeDisk["Fake disk for crash tests<br/>will follow the rulebook in memory<br/>and pretend to lose power at any step<br/>tasks 43–45<br/>code: storage/simDisk.rs, empty and not yet in the build"]
+    end
+
+    %% -----------------------------------------------------------------
+    %% 5. COMING LATER: the files exist but are empty
+    %% -----------------------------------------------------------------
+    subgraph LATER["Coming later"]
+      History["Local history<br/>the .vallock folder: saved versions and branches<br/>tasks 12, 18–22<br/>code: repo.rs"]
+      Encryption["Encryption<br/>password, keys and ciphers<br/>tasks 24–29<br/>code: crypto.rs"]
+      Backup["Backup drive<br/>push, clone, lock and migrate<br/>tasks 33–41, 51–52<br/>code: remote.rs"]
+      HealthCheck["Health check<br/>finds damaged files on the drive<br/>task 48<br/>code: verify.rs"]
+    end
+  end
+
+  %% -------------------------------------------------------------------
+  %% 6. BORROWED CODE actually used so far.
+  %% The other crates in Cargo.toml (aes-gcm, scrypt, flate2, ...) are
+  %% not used by any code yet.
+  %% -------------------------------------------------------------------
+  subgraph BORROWED["Borrowed code"]
+    MessageWriter["Error-message writer<br/>writes the text for each error<br/>code: thiserror crate"]
+    Fingerprinter["Fingerprint maker<br/>computes SHA-256; only used in tests so far<br/>code: sha2 crate"]
+    FileTools["Rust's built-in file tools<br/>files, folders, streams and file errors<br/>code: std::fs and std::io"]
+    TempFolders["Throwaway test folders<br/>a fresh empty folder for each disk test,<br/>deleted afterwards; tests only<br/>code: tempfile crate"]
+  end
+
+  %% ===================================================================
+  %% CONNECTIONS
+  %% ===================================================================
+
+  %% The program: start runs the command handler, which answers with
+  %% success or an error.
+  Start -->|runs| Commands
+  Commands -->|answers with| Answer
+  Answer -->|on failure, holds one item from| ErrorList
+
+  %% Names and errors use each other:
+  %%  - reading a name from text can fail with a bad-name error
+  %%  - that bad-name error is turned into an item on the error list
+  %%    (the #[from] attribute; it is what lets `?` work)
+  %%  - the "damaged object" error says which object is damaged
+  Name -->|reading one from text can fail with| BadName
+  BadName -->|is turned into| ErrorList
+  ErrorList -->|damaged-object error points at| Name
+
+  %% Borrowed code
+  MessageWriter -->|writes messages for| ErrorList
+  MessageWriter -->|writes messages for| BadName
+  Name -->|tests compare against| Fingerprinter
+
+  %% Disk access: the real disk follows the rulebook using Rust's file
+  %% tools. Every action answers with success or an error, and a failed
+  %% action becomes a file error that names the action and the file.
+  RealDisk -->|follows| Rulebook
+  RealDisk -->|uses| FileTools
+  RealDisk -->|tests run in| TempFolders
+  Rulebook -->|every action answers with| Answer
+
+  %% Planned: the fake disk follows the same rulebook, and the parts
+  %% that touch disks only ever talk to the rulebook, never to a disk
+  %% directly. That is what lets crash tests swap in the fake disk.
+  FakeDisk -.->|will follow| Rulebook
+  History -.->|will use| Rulebook
+  Backup -.->|will use| Rulebook
+
+  %% ===================================================================
+  %% COLOURS
+  %% ===================================================================
+  classDef done fill:#dcf5e3,stroke:#2e7d32,color:#111
+  classDef wip fill:#fff4cc,stroke:#b58900,color:#111
+  classDef empty fill:#eeeeee,stroke:#9e9e9e,color:#555,stroke-dasharray: 4 3
+  classDef ext fill:#e3eefc,stroke:#1e5fb4,color:#111
+
+  class Start,Answer,ErrorList,Name,BadName,Rulebook,RealDisk done
+  class Commands,FakeDisk,History,Encryption,Backup,HealthCheck empty
+  class MessageWriter,Fingerprinter,FileTools,TempFolders ext

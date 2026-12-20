@@ -20,6 +20,12 @@ pub enum Error {
 
     #[error("no .vallock directory found")]
     RepositoryNotFound,
+
+    #[error("expected {expected} bytes but read {actual}")]
+    SizeMismatch { expected: u64, actual: u64 },
+
+    #[error("could not read stream: {0}")]
+    ReadStream(#[source] std::io::Error),
 }
 
 impl Error {
